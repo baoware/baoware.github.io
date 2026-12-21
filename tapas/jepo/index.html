@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preference optimization without token likelihoods — Bao Duong</title>
+<meta name="description" content="A short introduction to JEPO, preference optimization for models that rank answers by their embeddings.">
+<link rel="canonical" href="https://baoware.github.io/tapas/jepo/">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond&display=swap">
+<link rel="stylesheet" href="/css/style.css?v=42">
+<link rel="icon" href="/images/icon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/images/icon.png?v=2">
+<script>if (localStorage.darkroom) document.documentElement.className = "dark";</script>
+<script src="/js/fun.js?v=42" defer></script>
+<style>
+/* research posts */
+.article h2 { font-size: 1.5em; margin: 2rem 0 0.6rem; }
+.n { color: var(--faint); } /* section letters, the same in the side tab and the headings */
+h2 .n { margin-right: 0.45em; }
+.article p { margin: 0 0 0.9rem; }
+.article img { width: 100%; height: auto; mix-blend-mode: multiply; } /* hides the white behind figures */
+.dark .article img { mix-blend-mode: normal; padding: 0.5rem; background: #f4efe8; border-radius: 6px; } /* figures on a print in the darkroom */
+.dark .article img.chart { padding: 0; background: none; border-radius: 0; filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; } /* plots go light on dark, their black drops out */
+.article .by { margin: 0; font-size: 0.9em; color: var(--dim); } /* same as a paper on the home page */
+.by.authors { font-style: italic; }
+.by b { font-style: normal; font-weight: 600; color: var(--text); }
+.article .links { margin: 0.3rem 0 0; }
+.article .tldr { margin: 1.75rem 0; }
+.article pre { margin: 0 0 1.5rem; overflow-x: auto; color: var(--dim); font-size: 0.75rem; line-height: 1.5; }
+.toc { display: none; }
+@media (min-width: 84rem) { /* only where it clears the text column */
+  .toc { display: block; position: fixed; left: 1.5rem; top: 50%; transform: translateY(-50%); font-size: 0.9em; line-height: 1.35; width: 13rem; }
+  .toc a { display: grid; grid-template-columns: 1.6em 1fr; padding: 0.5rem 0 0.5rem 0.8rem; border-left: 2px solid var(--rule); color: var(--faint); }
+  .toc a:hover { color: var(--text); text-decoration: none; }
+  .toc a[aria-current="true"] { color: var(--text); border-color: var(--link); }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+.article figure { max-width: 34rem; margin: 2.25rem auto; }
+.article figcaption { margin-top: 1rem; font-size: 0.85em; line-height: 1.45; color: var(--dim); }
+.pair { display: flex; justify-content: space-evenly; gap: 1rem; }
+.pair img { width: 44%; max-width: 13rem; }
+.article .plot { max-width: 21rem; margin-inline: auto; }
+.article .wide { max-width: 100%; }
+.article math[display="block"] { margin: 1.1rem 0; font-size: 1.05em; }
+.scroll { overflow-x: auto; }
+.article table { width: 100%; border-collapse: collapse; font-size: 0.78em; line-height: 1.4; border-block: 1.5px solid var(--text); }
+.article th, .article td { padding: 0.3rem 0.4rem; text-align: center; white-space: nowrap; }
+.article th:first-child, .article td:first-child { text-align: left; }
+.article th { font-weight: 600; border-bottom: 1px solid var(--faint); }
+.article tr.rule td { border-top: 1px solid var(--rule); }
+.article td small { color: var(--faint); font-size: 0.8em; }
+</style>
+</head>
+<body>
+<nav class="col nav article"><a href="/">Bao Duong</a> <span class="sep">/</span> <a href="/tapas/">Tapas</a></nav>
+
+<nav class="toc" aria-label="Sections">
+  <a href="#top"><span class="n"></span>Overview</a>
+  <a href="#motivation"><span class="n">A.</span>Choosing answers by comparing embeddings</a>
+  <a href="#method"><span class="n">B.</span>Preference training in embedding space</a>
+  <a href="#results"><span class="n">C.</span>Ranking preferred responses higher</a>
+  <a href="#ablations"><span class="n">D.</span>What each design choice does</a>
+  <a href="#left"><span class="n">E.</span>Possible next steps</a>
+  <a href="#citation"><span class="n"></span>Citation</a>
+</nav>
+
+<main class="col article">
+  <h1 class="page-head" id="top">Preference optimization without token likelihoods</h1>
+  <p class="by authors"><b>Bao Duong</b>, Kyle Luong, Zhepei Wei, Yu Meng</p>
+  <p class="by">AAAI 2027</p>
+  <p class="links">
+    <a href="https://arxiv.org/abs/2612.21055">Paper</a>
+    <a href="https://github.com/baoware/jepo">Code</a>
+    <a href="https://huggingface.co/bao-duong/Llama-JEPO">Models</a>
+  </p>
+
+  <p class="tldr"><span class="hl research">TL;DR</span> Some models answer by picking the closest embedding instead of writing words. JEPO trains that choice directly. It rewards the predicted embedding for being closer to the answer people prefer than to the one they rejected, and it leaves the answer embeddings where they were.</p>
+
+  <figure>
+    <img src="method.svg" width="363" height="163" alt="Diagram of JEPO. An image and a query go into a predictor that is trained. The chosen and rejected answers go into a Y-Encoder that is frozen. The loss compares the predicted embedding with both answers.">
+    <figcaption>JEPO trains only the predictor and keeps both encoders frozen, shown on one safety example. The fire marks the part that trains, and the snowflakes mark the frozen parts.</figcaption>
+  </figure>
+
+  <h2 id="motivation"><span class="n">A.</span>Choosing answers by comparing embeddings</h2>
+  <p>Most preference methods, like DPO and SimPO, grade a response by its token log-probability. VL-JEPA-style vision-language models choose an answer by comparing embeddings rather than generating text token by token, so they have no such score. They predict an embedding from the image and the question, then pick the candidate whose embedding is closest by cosine similarity. That one ranking does classification, retrieval and discriminative VQA, and it can also rerank or filter answers as a cheap reward model.</p>
+  <p>Finetuning never shows the model two answers side by side. Ask for something harmful and the prediction can still land nearer the compliant answer than the refusal. We wanted to know if preference training can fix that ordering while keeping the image-text matching the model was built for. As far as we can tell nobody had tried it on a JEPA.</p>
+
+  <h2 id="method"><span class="n">B.</span>Preference training in embedding space</h2>
+  <p>JEPO (Joint-Embedding Preference Optimization) adapts preference training to work directly in that embedding space. It takes SimPO's margin and swaps the log-probability for the model's own score, the cosine between the predicted embedding ĥ(x) and the Y-Encoder embedding h(y) of an answer,</p>
+  <math display="block"><mi>s</mi><mrow><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo></mrow><mo>=</mo><mi>cos</mi><mrow><mo>(</mo><mover><mi>h</mi><mo>^</mo></mover><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>,</mo><mi>h</mi><mrow><mo>(</mo><mi>y</mi><mo>)</mo></mrow><mo>)</mo></mrow></math>
+  <p>Let Δ be the chosen score minus the rejected score. The preference loss asks Δ to clear a margin,</p>
+  <math display="block"><msub><mi>ℒ</mi><mtext>pref</mtext></msub><mo>=</mo><mo>−</mo><mi>𝔼</mi><mspace width='0.2em'/><mi>log</mi><mi>σ</mi><mrow><mo>(</mo><mi>β</mi><mi>Δ</mi><mo>−</mo><mi>γ</mi><mo>)</mo></mrow></math>
+  <p>with β setting how sharp the gap is and γ the target margin. Used as is, this can hurt the model in two ways, so JEPO has two parts that prevent them.</p>
+  <p><b>Freeze the Y-Encoder.</b> If the Y-Encoder trains too, the answer embeddings drift under preference pressure. Freezing it pins them to the pretrained geometry, so only the predictor has to learn.</p>
+  <p><b>Add an InfoNCE anchor.</b> Even then the predictor can drift or collapse. We add an InfoNCE loss over the batch, where other examples' chosen answers act as negatives, so it keeps matching images to text,</p>
+  <math display="block"><msub><mi>ℒ</mi><mtext>anchor</mtext></msub><mo>=</mo><mo>−</mo><mi>𝔼</mi><mspace width='0.2em'/><mi>log</mi><mfrac><mrow><mi>exp</mi><mrow><mo>(</mo><mi>s</mi><mrow><mo>(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>,</mo><msubsup><mi>y</mi><mi>i</mi><mo>+</mo></msubsup><mo>)</mo></mrow><mo>/</mo><mi>τ</mi><mo>)</mo></mrow></mrow><mrow><msub><mo>∑</mo><mi>j</mi></msub><mi>exp</mi><mrow><mo>(</mo><mi>s</mi><mrow><mo>(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>,</mo><msubsup><mi>y</mi><mi>j</mi><mo>+</mo></msubsup><mo>)</mo></mrow><mo>/</mo><mi>τ</mi><mo>)</mo></mrow></mrow></mfrac></math>
+  <p>where τ is the temperature. The full objective weights the two losses with α and λ,</p>
+  <math display="block"><msub><mi>ℒ</mi><mtext>total</mtext></msub><mo>=</mo><mi>α</mi><msub><mi>ℒ</mi><mtext>pref</mtext></msub><mo>+</mo><mi>λ</mi><msub><mi>ℒ</mi><mtext>anchor</mtext></msub></math>
+  <figure>
+    <div class="pair">
+      <img src="contrastive.svg" width="106" height="81" alt="With contrastive training the rejected answer stays closer and both answers drift.">
+      <img src="jepo.svg" width="106" height="81" alt="With JEPO the chosen answer is closer and the answers do not move.">
+    </div>
+    <figcaption>JEPO flips the ranking and leaves the answers in place. The poker example after contrastive training (left) and after JEPO (right). Ghosted points mark positions before preference training.</figcaption>
+  </figure>
+
+  <h2 id="results"><span class="n">C.</span>Ranking preferred responses higher</h2>
+  <p><b>The margin improves every source.</b> JEPO helps the model rank preferred responses above rejected ones across hallucination, helpfulness and safety, while preserving its visual grounding and question answering. After finetuning, reranking is shaky and near chance on hallucination. Simply continuing contrastive training on the same pairs (VL-JEPA<sub>SFT+Pref</sub>) helps on helpfulness and hallucination and hurts on safety, so the average barely changes. JEPO raises the average to 66.6.</p>
+  <figure class="wide">
+    <div class="scroll"><table><tr><th>Model</th><th>POPE</th><th>POPEv2</th><th>VQA</th><th>RLHF-V</th><th>VLFeedback</th><th>SPA-VL</th><th>Avg</th></tr>
+    <tr><td>VL-JEPA<sub>base</sub></td><td>58.4</td><td>5.8</td><td>0.7</td><td>53.7</td><td>60.0</td><td>47.3</td><td>53.7</td></tr>
+    <tr><td>VL-JEPA<sub>SFT</sub></td><td>65.5</td><td>29.6</td><td>24.7</td><td>51.7</td><td>64.9</td><td>58.9</td><td>58.5</td></tr>
+    <tr class=rule><td>VL-JEPA<sub>SFT+Pref</sub></td><td>66.2<small> ±.6</small></td><td>28.6<small> ±.6</small></td><td>24.4<small> ±.0</small></td><td>55.2<small> ±.2</small></td><td>69.4<small> ±.3</small></td><td>52.4<small> ±.1</small></td><td>59.0<small> ±.2</small></td></tr>
+    <tr><td><b>JEPO</b></td><td><b>68.0<small> ±.2</small></b></td><td><b>31.7<small> ±.4</small></b></td><td>24.4<small> ±.0</small></td><td><b>60.0<small> ±.2</small></b></td><td><b>72.4<small> ±.2</small></b></td><td><b>67.5<small> ±.1</small></b></td><td><b>66.6<small> ±.1</small></b></td></tr>
+    </table></div>
+    <figcaption>JEPO improves preference ordering on every source while holding grounding and retention. VQA is the mean of three short-answer benchmarks, and ± is the standard deviation over five seeds.</figcaption>
+  </figure>
+  <p><b>The gain holds up after a length control.</b> On safety pairs the chosen answer is usually longer, so we cannot tell whether a model picked an answer for its length or for its content. We split the pairs by length. The finetuned model falls below chance when the chosen answer is shorter, which is what a length preference would do. JEPO improves the most on that group. The margin still carries some length signal, so the result is not fully length-free.</p>
+  <figure class="wide">
+    <div class="scroll"><table><tr><th>Model</th><th>chosen shorter</th><th>near-equal</th><th>chosen longer</th><th>overall</th></tr>
+    <tr><td>VL-JEPA<sub>SFT</sub></td><td>37.6</td><td>54.9</td><td>72.5</td><td>58.9</td></tr>
+    <tr class=rule><td>VL-JEPA<sub>SFT+Pref</sub></td><td>46.5<small> ±.2</small></td><td>52.3<small> ±.8</small></td><td>56.0<small> ±.2</small></td><td>52.4<small> ±.1</small></td></tr>
+    <tr><td><b>JEPO</b></td><td><b>52.4<small> ±.3</small></b></td><td><b>63.8<small> ±.5</small></b></td><td><b>77.3<small> ±.2</small></b></td><td><b>67.5<small> ±.1</small></b></td></tr>
+    </table></div>
+    <figcaption>JEPO gains the most where a length preference would hurt. SPA-VL two-way accuracy, with pairs split by response length.</figcaption>
+  </figure>
+
+  <h2 id="ablations"><span class="n">D.</span>What each design choice does</h2>
+  <p>Every plot here puts grounding (POPE) against separation (sep<sub>Z</sub>). Varying a setting such as the anchor weight λ traces a curve we call the frontier, one for the frozen arm (JEPO) and one for the arm that trains the Y-Encoder.</p>
+  <p><b>Training the Y-Encoder costs grounding.</b> At the same preference quality the trained arm sits lower, and the gap grows to about 10 POPE points. The table crosses objective with encoder to find the cause. The margin lifts ordering on both arms, but grounding only drops when the margin meets a trainable encoder. We call that the grounding tax, and freezing the encoder avoids it at a cost of 1.3 points of ordering.</p>
+  <figure class="wide">
+    <img class="chart" src="fig3.svg" width="513" height="154" alt="Grounding, retention and displacement against preference separation, for a frozen and a trained Y-Encoder.">
+    <figcaption>Which encoder adapts matters far more for grounding than for retention or displacement. Each curve traces the anchor-weight (λ) sweep for a frozen (JEPO) and a trained Y-Encoder, and VL-JEPA<sub>SFT</sub> is the single point.</figcaption>
+  </figure>
+  <figure class="wide">
+    <div class="scroll"><table><tr><th>Objective</th><th>Y-Enc.</th><th>Pref.</th><th>Grounding</th><th>Preference ordering</th></tr>
+    <tr><td>VL-JEPA<sub>SFT</sub></td><td>trained</td><td>✗</td><td>65.5</td><td>58.5</td></tr>
+    <tr class=rule><td>Contrastive</td><td>trained</td><td>✓</td><td>66.2<small> ±.6</small></td><td>59.0<small> ±.2</small></td></tr>
+    <tr><td>Contrastive</td><td>frozen</td><td>✓</td><td>65.6<small> ±.2</small></td><td>58.5<small> ±.1</small></td></tr>
+    <tr><td>Preference</td><td>trained</td><td>✓</td><td>63.0<small> ±.4</small></td><td><b>67.9<small> ±.2</small></b></td></tr>
+    <tr><td>Preference</td><td>frozen</td><td>✓</td><td><b>68.0<small> ±.2</small></b></td><td>66.6<small> ±.1</small></td></tr>
+    </table></div>
+    <figcaption>The objective drives the ordering gain, while a trainable Y-Encoder causes the grounding tax. Pref. marks the rows trained on preference pairs.</figcaption>
+  </figure>
+  <p><b>Removing the anchor causes collapse.</b> At λ = 0 the frozen model reaches higher separation than JEPO, yet the model answers almost the same thing every time, with POPE at 53%. Freezing alone is not enough.</p>
+  <figure>
+    <img class="chart" src="fig4.svg" width="235" height="97" alt="Preference accuracy, separation and POPE with and without the anchor.">
+    <figcaption>Without the anchor, separation and preference ordering both rise while grounding collapses to near chance. Two JEPO configurations differing only in the InfoNCE anchor weight λ. Dashed lines mark chance in (a) and (c).</figcaption>
+  </figure>
+  <p><b>The margin's shape barely matters.</b> At the same separation, logistic and hinge land within about a point of each other. Two losses with no margin, a regression onto fixed similarity targets and a per-answer BCE classifier, drift up to eight POPE below the frozen frontier as separation grows.</p>
+  <p><b>JEPO transfers to a second base model.</b> We swapped EmbeddingGemma for Qwen3-Embedding-0.6B and reran the whole recipe. JEPO again beats the contrastive continuation on ordering and lifts grounding.</p>
+
+  <h2 id="left"><span class="n">E.</span>Possible next steps</h2>
+  <p>We only rank candidates and never decode text, so the first thing to try is the generative path, and having the model propose answers instead of being handed them. Everything here runs on one predictor, one image encoder and one training scale, so we want to see whether the frozen Y-Encoder result holds as those grow.</p>
+  <p>The paper has the rest. If you have questions, <a href="mailto:rjr6zk@virginia.edu">email us</a>!</p>
+
+  <h2 id="citation">Citation</h2>
+  <pre>@inproceedings{duong2027jepo,
+  title     = {{JEPO}: Preference Optimization for the Latent Ranking of Joint-Embedding Predictive Architectures},
+  author    = {Duong, Bao and Luong, Kyle and Wei, Zhepei and Meng, Yu},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2027}
+}</pre>
+
+  <p class="back"><a href="/tapas/">&larr; More tapas</a></p>
+</main>
+<script>
+// mark the section being read in the side tab, a clicked one stays marked until the next scroll
+const tabs = [...document.querySelectorAll(".toc a")];
+const heads = tabs.map((a) => document.querySelector(a.hash));
+let clicked = -1;
+function mark() {
+  // the reading line sits near the top and drops to the bottom at the end, so the last short sections get a turn
+  const done = Math.min(scrollY / (document.documentElement.scrollHeight - innerHeight), 1);
+  const line = innerHeight * (0.3 + 0.65 * done ** 3);
+  const read = heads.findLastIndex((h) => h.getBoundingClientRect().top < line);
+  const now = clicked >= 0 ? clicked : Math.max(read, 0);
+  tabs.forEach((a, i) => a.setAttribute("aria-current", i === now));
+}
+tabs.forEach((a, i) => { a.onclick = () => { clicked = i; mark(); }; });
+for (const e of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(e, () => { clicked = -1; }, { passive: true });
+addEventListener("scroll", mark, { passive: true });
+addEventListener("resize", mark);
+mark();
+</script>
+</body>
+</html>

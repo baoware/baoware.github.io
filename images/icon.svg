@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <linearGradient id="glaze" x2=".6" y2="1"><stop stop-color="#8fdcc0"/><stop offset="1" stop-color="#55b897"/></linearGradient>
+  <path d="M32.0 1.0L41.1 10.1L53.9 10.1L53.9 22.9L63.0 32.0L53.9 41.1L53.9 53.9L41.1 53.9L32.0 63.0L22.9 53.9L10.1 53.9L10.1 41.1L1.0 32.0L10.1 22.9L10.1 10.1L22.9 10.1Z" fill="url(#glaze)"/>
+</svg>

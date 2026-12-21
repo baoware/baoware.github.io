@@ -1,0 +1,229 @@
+:root {
+  --bg: #fff;  /* the same white as the scanned paper, so the cut corners don't look grey */
+  --tint: #f3f0eb;
+  --text: #111;
+  --dim: #4a4a4a;
+  --faint: #8a8580;
+  --link: #1f5fbf;
+  --rule: #c9c2b8;
+  --pad: clamp(1.25rem, 4vw, 2rem);
+}
+
+/* darkroom, a red safelight over a dark page */
+.dark {
+  --bg: #0d0909;
+  --tint: #241616;
+  --text: #efe0d6;
+  --dim: #c4ab9f;
+  --faint: #957a70;
+  --link: #ff9a85;
+  --rule: #5e4642;
+  color-scheme: dark;
+}
+/* the safelight glows at the top and the page goes to true black further down */
+.dark body { background: radial-gradient(120% 70vh at 50% 0, #b0001c33, transparent 70%) no-repeat, linear-gradient(var(--bg), #000); }
+.safelight { position: absolute; top: 0.6rem; right: 0.6rem; width: 2rem; height: 2rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.safelight::before { content: ""; display: block; width: 1.2rem; height: 1.2rem; margin: auto; border-radius: 50%; background: #ff8f80; opacity: 0.55; filter: blur(4px); transition: opacity 0.3s; } /* only the faintest light red halation, no dot */
+.safelight:hover::before { opacity: 0.9; }
+.dark .safelight::before { width: 1.1rem; height: 1.1rem; margin-top: -0.25rem; background: #e0001c; opacity: 1; filter: blur(5px); }
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html:has(dialog[open]) { overflow: hidden; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.55 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, .nav { font-family: "EB Garamond", Palatino, Georgia, serif; font-weight: 400; letter-spacing: -0.012em; line-height: 1.22; }
+h1 { font-size: 2.3em; margin: 0 0 0.3rem; }
+h2 { font-size: 1.8em; margin: 0; }
+h2 a { color: inherit; text-decoration: underline 1px var(--rule); text-underline-offset: 0.16em; }
+h2 a:hover { text-decoration-color: currentColor; }
+img { display: block; }
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+
+/* reading column */
+.col {
+  max-width: 54rem;
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+
+.nav { padding-top: 1.4rem; }
+.nav a { color: var(--text); font-size: 1.25rem; }
+.nav a:hover { text-decoration: none; }
+.nav .sep { margin: 0 0.35em; }
+.page-head { padding-top: clamp(1.1rem, 3vw, 1.75rem); } /* close under the name, so the title reads as part of the site */
+
+/* home */
+.intro { display: flow-root; padding-block: 1.2rem 0.6rem; }
+.me { float: right; width: 13rem; height: auto; margin-left: 2.25rem; border-radius: 4px; }
+@media (max-width: 40rem) { .me { float: none; width: 12rem; margin: 0 0 1.25rem; } }
+.intro p { margin: 0 0 0.85rem; }
+.intro .contacts { margin: 1.1rem 0 0; }
+.sep { color: var(--rule); margin: 0 0.28em; font-size: 0.95em; }
+
+.tapas, .pubs { padding-block: 0.6rem; }
+.tapas h2, .pubs h2 { margin-bottom: 0.9rem; }
+.tapas p { margin: 0 0 0.3rem; }
+.tapas .all { margin-top: 0.6rem; }
+.pub:not(:last-child) { margin-bottom: 1rem; }
+.pub p { margin: 0; font-size: 0.9em; color: var(--dim); }
+.pub .authors { font-style: italic; }
+.pub b { font-style: normal; font-weight: 600; color: var(--text); }
+.pub .links { margin-top: 0.15rem; }
+.links a { margin-right: 0.5rem; }
+.links a::before { content: "["; color: var(--faint); }
+.links a::after { content: "]"; color: var(--faint); }
+
+.made { padding-block: 0.6rem 2.5rem; font-size: 0.875rem; color: var(--faint); }
+.made span { color: #d22; font-weight: 700; }
+.made { position: relative; }
+.made i { position: absolute; color: #d22; font-style: normal; pointer-events: none; animation: rise 1.6s ease-out forwards; }
+@keyframes rise { to { transform: translate(var(--dx), -4.5rem) rotate(var(--turn)); opacity: 0; } }
+
+/* paper titles and post names */
+.item-title { font: 600 1em/1.4 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; letter-spacing: 0; margin: 0; }
+.item-title a { text-decoration: none; }
+.item-title a:hover { text-decoration: underline; }
+
+/* tapas page, posts on the left and favorites on the right */
+.entries { columns: 2; column-gap: 0.5rem; padding-block: 1rem 1.5rem; font-size: 0.9em; }
+.entry { break-inside: avoid; }
+.entry .item-title { display: inline; font-weight: 400; }
+.entry p { margin: 0; }
+.dim { color: var(--dim); }
+.legend { display: flex; gap: 1.1rem; margin: 0.9rem 0 0; font-size: 0.8em; color: var(--dim); }
+
+/* one see-through marker stroke, drawn in inline svg */
+.hl {
+  padding: 0.1em 0.4em;
+  margin-inline: -0.15em;
+  background: 0 0 / 100% 100% no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+a.hl { color: var(--text); }
+.extras { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 24' preserveAspectRatio='none'%3E%3Cpath d='M2 4C20 2.600 38 4.800 56 3.600S86 2.800 99 3.800L97 20.500C80 21.800 62 19.800 44 20.800S14 21.600 1 20.400Z' fill='%23ffd91f' fill-opacity='.38'/%3E%3C/svg%3E"); }
+.photos { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 24' preserveAspectRatio='none'%3E%3Cpath d='M2 4C20 2.600 38 4.800 56 3.600S86 2.800 99 3.800L97 20.500C80 21.800 62 19.800 44 20.800S14 21.600 1 20.400Z' fill='%23d877ac' fill-opacity='.38'/%3E%3C/svg%3E"); }
+.research { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 24' preserveAspectRatio='none'%3E%3Cpath d='M2 4C20 2.600 38 4.800 56 3.600S86 2.800 99 3.800L97 20.500C80 21.800 62 19.800 44 20.800S14 21.600 1 20.400Z' fill='%235f9fe6' fill-opacity='.38'/%3E%3C/svg%3E"); }
+@media (min-width: 56rem) {
+  .tapas-page { display: grid; grid-template-columns: 14.5rem 1fr; gap: 2rem; max-width: 80.5rem; margin-inline: auto; padding-inline: var(--pad); }
+  .tapas-page > .col { position: sticky; top: 0; align-self: start; }
+  .tapas-page .col, .tapas-page .grid { margin: 0; padding-inline: 0; }
+  .tapas-page .grid { max-width: 60rem; columns: 3 12rem; } /* favorites three prints wide, as wide as inside a post */
+  .tapas-page section { padding-top: 5rem; } /* Favorites lines up with the Tapas title */
+  .entries { columns: 1; font-size: 0.95em; }
+}
+
+.surprise { margin-block: 0; border: 0; font: inherit; letter-spacing: inherit; color: var(--text); cursor: pointer; }
+.surprise:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* lost page */
+.lost { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; text-align: center; }
+.lost h1, .lost p { margin: 0; }
+.lost img { width: 100%; max-width: 45rem; }
+
+/* surprise me has one button under the photo instead of the arrows */
+.viewer .again { display: none; border: 0; font: inherit; color: var(--text); cursor: pointer; padding: 0.2em 0.9em; }
+.viewer .again[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.viewer.surprising .again { display: block; position: absolute; bottom: 1.5rem; }
+.viewer.surprising :is(.prev, .next) { display: none; }
+.viewer.surprising img { width: min(100vw - 1.5rem, 45rem, 45rem * var(--r), (100dvh - 12rem) * var(--r)); }
+
+/* single post */
+.page-head h1 { margin: 0; }
+.story:not(:empty) { padding-block: 1.1rem 0.25rem; }
+.story p { margin: 0; text-indent: 2em; line-height: 1.43; } /* 1.15 in word */
+.story p:has(br) { padding-left: 2em; text-indent: 0; } /* poem */
+.back { margin-block: 1em; padding-bottom: 1rem; }
+
+/* photo grid, wider than the text */
+.grid {
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: 1rem var(--pad) clamp(2rem, 6vw, 3rem);
+  columns: 3 280px;
+  column-gap: 1.75rem;
+}
+.grid:empty { display: none; }
+.tile {
+  display: block;
+  width: 100%;
+  margin: 0 0 calc(2.1rem + var(--gap, 0px));  /* uneven gaps, so no straight white rows (they flicker grey) */
+  padding: 0;
+  border: 0;
+  background: var(--tint);
+  cursor: zoom-in;
+  break-inside: avoid;
+}
+/* photos develop as they come in, pale and warm first */
+/* a hand placed print, nudged and tilted a hair (--jx, --jy, --jr from site.js) */
+.tile img { width: 100%; height: 100%; object-fit: cover; transform: translate(var(--jx), var(--jy)) rotate(var(--jr)); opacity: 0; filter: sepia(0.55) saturate(0.5) brightness(1.2) contrast(0.8); transition: opacity 0.25s, filter 0.7s ease-out; }
+.tile.in img { opacity: 1; filter: none; }
+.tile.in { background: none; }
+@media (prefers-reduced-motion: reduce) { .tile img { transition: none; } .made i { display: none; } }
+
+/* photo viewer, light like the page so the film borders blend in */
+.viewer {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+}
+.viewer:focus { outline: none; }
+.viewer[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+/* --r is width / height, so the whole photo always fits the window */
+.viewer img {
+  --side: 5rem;
+  width: min(100vw - 2 * var(--side), 45rem, 45rem * var(--r), (100dvh - 9rem) * var(--r)); /* long side 720px, about a 5x7 print */
+  aspect-ratio: var(--r);
+  flex: none;
+  object-fit: contain; /* never crop, whatever box the browser makes */
+}
+.viewer p { margin: 0; font-size: 0.875rem; color: var(--faint); white-space: pre; }
+.viewer button:where(:not(.again)) {
+  position: absolute;
+  top: calc(50% - 1.5rem);
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--faint);
+  cursor: pointer;
+}
+.viewer button:hover { color: var(--text); }
+.viewer svg { width: 1.6rem; fill: currentColor; vertical-align: middle; }
+.viewer .prev { left: 1rem; }
+.viewer .prev svg { transform: scaleX(-1); }
+.viewer .next { right: 1rem; }
+.viewer .close { top: 0.75rem; right: 1rem; font-size: 1.7rem; }
+
+@media (max-width: 40rem) {
+  /* no slashes on phones, so a wrapped line never starts with one */
+  .contacts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.7rem; }
+  .contacts .sep { display: none; }
+  .viewer img { --side: 0.75rem; }
+  .viewer .prev, .viewer .next { top: auto; bottom: 1rem; }
+  .viewer .prev { left: calc(50% - 4rem); }
+  .viewer .next { right: calc(50% - 4rem); }
+}
